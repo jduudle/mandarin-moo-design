@@ -7,7 +7,6 @@ const samples = {
   long: ['谢谢你，我今天不想喝咖啡，我想喝一杯热茶，可以吗？','xièxie nǐ, wǒ jīntiān bù xiǎng hē kāfēi, wǒ xiǎng hē yì bēi rè chá, kěyǐ ma?','You chose tea.'],
   tomorrow: ['好，我明天也来。','hǎo, wǒ míngtiān yě lái','See you tomorrow!'],
   wrongDay: ['我今天来。','wǒ jīntiān lái','Listen for the day Lin asks about.'],
-  off: ['我想喝茶。','wǒ xiǎng hē chá','Not scored'],
   silent: ['','','No words heard. Try again.']
 };
 const turns=[
@@ -22,7 +21,8 @@ const role=()=>s.mode==='role';
 const guided=()=>s.step>=0;
 const set=()=>sets[s.item];
 const target=()=>set()[guided()?s.step:set().length-1];
-const outcome=()=>samples[s.heard] || [];
+const turnReply=()=>s.turn?'tomorrow':'offered';
+const outcome=()=>samples[s.heard==='off'?turnReply():s.heard] || [];
 const active=()=>['starting','speaking','checking','reading'].includes(s.phase);
 const btn=(id,label,style='quiet',disabled=false,attrs='')=>
   '<button type="button" id="'+id+'" class="'+style+'" '+(disabled?'disabled ':'')+attrs+'>'+label+'</button>';
@@ -86,7 +86,7 @@ function reply(){
  const [han,pin,note]=outcome(),pass=s.verdict==='pass';
  const problem=s.verdict==='retry';
  let comment='';
- if(s.verdict==='local'||s.verdict==='outage')comment=`<div class="fallback"><span>${s.local?'Local practice · Not scored':'Check failed · '+note}</span>${btn('local',s.local?'Continue':'Local Practice','quiet')}</div>`;
+ if(s.verdict==='local'||s.verdict==='outage')comment=`<div class="fallback"><span>${s.local?'Local practice':'Check failed'} · Not scored</span>${btn('local',s.local?'Continue':'Local Practice','quiet')}</div>`;
  else if(s.verdict==='silent')comment=note;
  else if(s.phase==='checking')comment='Checking…';
  else if(pass||problem)comment=(pass?icon('check'):'<b>Context · </b>')+note;
@@ -207,7 +207,7 @@ function cancel(){
 function stop(){
  if(s.phase!=='speaking')return;
  press=null;s.phase='checking';render('mic');
- if(s.local){s.heard=s.turn?'tomorrow':'offered';s.phase='idle';s.verdict='local';return render('local')}
+ if(s.local){s.heard=turnReply();s.phase='idle';s.verdict='local';return render('local')}
  if(!role())return later(380,match);
  later(330,()=>{s.heard=s.choice;render();later(560,grade)});
 }
@@ -228,7 +228,7 @@ function match(){
 function grade(){
  s.phase='idle';
  const guess=s.heard;
- s.choice=s.turn?'tomorrow':'offered';
+ s.choice=turnReply();
  if(guess==='silent'){s.verdict='silent';return render('mic')}
  if(guess==='off'){s.verdict='outage';return render('local')}
  if(guess==='other'||guess==='wrongDay'){s.misses++;s.verdict='retry';return render(s.misses>=2?'hint':'mic')}

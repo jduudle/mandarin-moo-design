@@ -18,4 +18,3 @@
 .notes dd{margin:.25rem 0 0}
 .notes .muted{font-size:.95rem}
 .notes .primary{margin-top:.65rem}
-@media print{.notes a{display:none}.notes .paper{box-shadow:none;break-inside:avoid}.notes{padding:0}}
