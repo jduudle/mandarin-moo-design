@@ -80,7 +80,7 @@ function cue(){
  let tip=s.verdict==='retry'?'Try again':s.verdict==='pass'&&!role()?'Sentence matched':s.afterGuide&&!role()?'On your own now':s.local?'Practice · Not scored':text.idle;
  const cancel=['starting','speaking','checking'].includes(s.phase);
  const mark=s.phase==='reading'?'check':controlWords[s.phase][0];
- return `<div class="cue ${s.phase}"><b>${s.phase==='idle'?'':icon(mark)}${s.phase==='idle'?tip:text[s.phase]}</b>${cancel?btn('cancel','Cancel','text'):pace()}</div>`;
+ return `<div class="cue ${s.phase}"><b>${s.phase==='idle'?'':icon(mark)}${s.phase==='idle'?tip:text[s.phase]}</b>${cancel?btn('cancel','Cancel','text'):s.phase==='reading'?'':pace()}</div>`;
 }
 function reply(){
  const [han,pin,note]=outcome(),pass=s.verdict==='pass';
@@ -110,7 +110,7 @@ function rolePanel(){
  </div>`;
 }
 function recallPanel(){
- const complete=s.verdict==='pass',waiting=active()||s.phase==='play';
+ const complete=!guided()&&s.verdict==='pass',waiting=active()||s.phase==='play';
  let bells=[...target()].map((char,i)=>`<span class="chime ${i<s.matched?'revealed':''}">${bell()}${i<s.matched?zh(char):''}</span>`).join('');
  return `${cue()}<div class="recall-head"><b>${guided()?'Part '+(s.step+1)+' of '+set().length:'Level 1 · Short sentence'}</b>
  ${guided()?'':btn('play',icon('replay')+' Replay','text',active())}</div>
@@ -184,9 +184,9 @@ function listen(reset=false){
  later([2300,1450,950][s.pace],()=>{s.phase='idle';render()});
 }
 function start(mode,begin=false){
- const {bank,item,pace}=s;
+ const {bank,pace}=s;
  clearTimeout(task);press=null;
- s={...initial(),mode,bank,pace,item:mode==='recall'&&s.screen==='practice'?item:0};
+ s={...initial(),mode,bank,pace};
  if(mode==='role'&&!begin){s.screen='intro';return render('',true)}
  s.screen='practice';
  if(!role())s.choice='all';
@@ -245,7 +245,7 @@ function activate(id){
  if(id==='reset'||id==='home'||id==='homeEnd'){
    clearTimeout(task);press=null;s={...initial(),bank:id==='reset'?0:s.bank};return render('',true);
  }
- if(id==='restart'){s.item=0;return start(s.mode)}
+ if(id==='restart')return start(s.mode);
  if(id==='role'||id==='recall')return start(id);
  if(id==='begin')return start('role',true);
  if(id==='cancel')return cancel();
@@ -261,7 +261,9 @@ function activate(id){
    s.item++;s.afterGuide=false;s.pace=1;return listen(true);
  }
  if(id==='local'&&(s.verdict==='outage'||s.verdict==='local')){
-   clearAnswer();s.local=true;return advance();
+   clearAnswer();
+   if(s.local)return advance();
+   s.local=true;return listen();
  }
 }
 document.addEventListener('change',e=>{if(e.target.id==='choice')s.choice=e.target.value});

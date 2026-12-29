@@ -324,5 +324,6 @@ select{font-size:1rem;background:var(--fill-2);border-radius:10px;border:none;pa
  #scenery{display:none}
 }
 @media(prefers-reduced-motion:reduce){
- *,*::before,*::after{animation:none!important;transition:none!important;transform:none!important}
+ *,*::before,*::after{animation:none!important;transition:none!important}
+ button:active,a:active,summary:active,.path:hover{transform:none!important}
 }

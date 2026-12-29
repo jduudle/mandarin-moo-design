@@ -3,17 +3,16 @@ const iconPaths = {
   arrow:'M4 12h15m-6-6 6 6-6 6', back:'M20 12H5m6-6-6 6 6 6', right:'m9 5 7 7-7 7',
   replay:'M3 10a9 9 0 1 1 1.7 7M3 4v6h6', check:'m4 13 5 5L20 6',
   mic:'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6',
-  close:'m6 6 12 12M18 6 6 18', stop:'M6 6h12v12H6z', play:'M7 4.5v15L19 12Z',
+  stop:'M6 6h12v12H6z',
   book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
-  sliders:'M3 7h3m6 0h9M3 17h9m6 0h3M6 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0m6 10a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
   wait:'M6 4h12M6 20h12M7 4v3q0 2 5 5-5 3-5 5v3M17 4v3q0 2-5 5 5 3 5 5v3',
-  wave:'M3 11v2m4-6v10m5-14v18m5-14v10m4-6v2', hint:'M9 18h6m-5 3h4M8 15c0-3-3-3-3-7a7 6 0 1 1 14 0c0 4-3 4-3 7',
-  pause:'M8 5v14m8-14v14', info:'M12 11v6m0-10v.2M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0',
+  hint:'M9 18h6m-5 3h4M8 15c0-3-3-3-3-7a7 6 0 1 1 14 0c0 4-3 4-3 7',
+  info:'M12 11v6m0-10v.2M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0',
   sound:'M4 10v4h4l5 4V6L8 10H4Zm12 0q2 2 0 4m3-7q5 5 0 10',
   mute:'M4 10v4h4l5 4V6L8 10H4Zm12 0 5 5m0-5-5 5'
 };
 function icon(name) {
-  return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="'+(['stop','play'].includes(name)?'currentColor':'none')+'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+iconPaths[name]+'"/></svg>';
+  return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="'+(name==='stop'?'currentColor':'none')+'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+iconPaths[name]+'"/></svg>';
 }
 const svg=(box,content,cls='')=>'<svg aria-hidden="true" class="'+cls+'" viewBox="'+box+'" xmlns="http://www.w3.org/2000/svg">'+content+'</svg>';
 const put=(x,y,z,d,r=0)=>'<g transform="translate('+x+' '+y+') scale('+z+') rotate('+r+')">'+d+'</g>';
