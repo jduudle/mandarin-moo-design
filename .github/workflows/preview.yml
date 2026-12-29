@@ -1,0 +1,165 @@
+name: Tea Meadow preview
+
+on:
+  push:
+    branches: [fm/moo-pages-ci]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Verify site and exercise phone and desktop
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify the preview manifest and exercise the demo and design notes in Chrome
+        run: |
+          set -euo pipefail
+          chromedriver --port=9515 &
+          driver=$!
+          trap 'kill "$driver"' EXIT
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:9515/status >/dev/null
+
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { execFileSync } from 'node:child_process';
+          import { createHash } from 'node:crypto';
+          import { once } from 'node:events';
+          import { lstatSync, readFileSync } from 'node:fs';
+          import { createServer } from 'node:http';
+
+          const files = {
+            'app.js': 'b4f72cf3e256e8294d26c372aa9fcccde5e5ac78d24a4ee783705c95799208a0',
+            'art.js': '145944ad9d254c2ab381dd3474c6976fa9669d5e2dd8ae0d1c1ab292d2638a7c',
+            'icon.svg': '971eb0c55b18a9d3118a284a89f6803d61caa0f112e75da16604c3adb2844b6e',
+            'index.html': '4463ccb5331d1f13ba9023f584c4341b1a2060a3ec27f39fe5622878ab06e79e',
+            'notes.css': 'b2a73c217bb88ff42ede1fce11e20dc06b8ad5aa8b8f50594d38b8c0da9dd986',
+            'notes.html': '65359d1385195198947487fd30e0f6e5ce6c0af254974276dd64e50e8076d7f9',
+            'style.css': 'a996bcfe3590621c5aed69ebd8f672ccf513d3c8244c36ca5f7d75c3ddd8c82b',
+          };
+          const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' });
+          const expected = ['.github/workflows/preview.yml', ...Object.keys(files)];
+          assert.deepEqual(tracked.split('\0').slice(0, -1).sort(), expected.sort());
+          for (const [name, hash] of Object.entries(files)) {
+            assert(lstatSync(name).isFile(), name);
+            assert.equal(createHash('sha256').update(readFileSync(name)).digest('hex'), hash, name);
+          }
+
+          // Serve only the preview, with the same project prefix as GitHub Pages.
+          const prefix = '/mandarin-moo-design/';
+          const types = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' };
+          const server = createServer((req, res) => {
+            const name = req.url.slice(prefix.length) || 'index.html';
+            if (!req.url.startsWith(prefix) || !Object.hasOwn(files, name)) {
+              return res.writeHead(404).end();
+            }
+            res.setHeader('Content-Type', types[name.split('.').pop()]);
+            res.end(readFileSync(name));
+          });
+          server.listen(0, '127.0.0.1');
+          await once(server, 'listening');
+          const home = 'http://127.0.0.1:' + server.address().port + prefix;
+
+          // Use the runner's matching Chrome and ChromeDriver via the WebDriver protocol.
+          const endpoint = 'http://127.0.0.1:9515/session';
+          async function command(url, body, method = 'POST') {
+            const response = await fetch(url, {
+              method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+            });
+            const { value } = await response.json();
+            if (!response.ok) throw new Error(value.message);
+            return value;
+          }
+          const { sessionId } = await command(endpoint, {
+            capabilities: { alwaysMatch: { 'goog:chromeOptions': { args: ['--headless'] } } },
+          });
+          const session = endpoint + '/' + sessionId;
+          const post = (path, body) => command(session + path, body);
+          async function find(selector) {
+            const element = await post('/element', { using: 'css selector', value: selector });
+            return '/element/' + element['element-6066-11e4-a52e-4f735466cecf'];
+          }
+          const click = async selector => post(await find(selector) + '/click', {});
+          const evaluate = fn => post('/execute/sync', { script: 'return (' + fn + ')()', args: [] });
+
+          async function checkPage(url, width, height) {
+            const page = await evaluate(() => ({
+              url: location.href, width: innerWidth, height: innerHeight,
+              fits: document.documentElement.scrollWidth <= innerWidth,
+              styles: [...document.styleSheets].map(sheet => new URL(sheet.href).pathname),
+              icon: document.querySelector('header img').naturalWidth > 0,
+            }));
+            const styles = [prefix + 'style.css'];
+            if (url.endsWith('notes.html')) styles.push(prefix + 'notes.css');
+            assert.deepEqual(page, { url, width, height, fits: true, styles, icon: true });
+          }
+
+          async function reply() {
+            await find('.cue.idle');
+            await click('#mic');
+            await click('#mic.hot');
+          }
+
+          async function exercise(width, height) {
+            await find('#role');
+            await checkPage(home, width, height);
+            await click('#role');
+            await click('#begin');
+            await find('.cue.idle');
+            await click('#line');
+            assert.equal(await evaluate(() => document.querySelector('.prompt').innerText), '你喝茶还是喝咖啡？');
+            await reply();
+            await find('.feedback.repair');
+            assert.match(await evaluate(() => document.querySelector('.comment').innerText), /Try one of the two drinks/);
+            await reply();
+            await find('.feedback.won');
+            assert.equal(await evaluate(() => document.querySelector('.scene-title span').innerText), 'Turn 2 of 2');
+            await reply();
+            await find('#homeEnd');
+            assert.equal(await evaluate(() => document.querySelector('.finish h2').innerText), 'See you tomorrow!');
+            await click('#homeEnd');
+
+            await click('#recall');
+            for (const phrase of ['我想喝热茶', '她喜欢看书']) {
+              await reply();
+              await find('#next:enabled');
+              const revealed = await evaluate(() =>
+                [...document.querySelectorAll('.revealed span')].map(char => char.innerText).join(''));
+              assert.equal(revealed, phrase);
+              await click('#next');
+            }
+            await find('#homeEnd');
+            assert.equal(await evaluate(() => document.querySelector('.finish h2').innerText), 'Both sentences matched');
+            await click('#homeEnd');
+            await find('.bank[aria-label="Moo Bank: 20 bells"]');
+
+            await click('footer a');
+            await find('.compare .won');
+            await checkPage(home + 'notes.html', width, height);
+            assert.equal(await evaluate(() => document.querySelector('h1').innerText), 'Whose turn is it?');
+            await click('header a');
+            await find('#recall');
+            await checkPage(home, width, height);
+            console.log(width + '×' + height + ': Role Play, Recall and Design Notes passed');
+          }
+
+          try {
+            await post('/timeouts', { implicit: 10000 });
+            for (const [width, height] of [[390, 844], [1440, 900]]) {
+              await post('/goog/cdp/execute', {
+                cmd: 'Emulation.setDeviceMetricsOverride',
+                params: { width, height, mobile: width < 600, deviceScaleFactor: 1 },
+              });
+              await post('/url', { url: home });
+              await exercise(width, height);
+            }
+          } finally {
+            await command(session, undefined, 'DELETE');
+            server.close();
+          }
+          JS
