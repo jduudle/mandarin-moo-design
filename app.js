@@ -206,7 +206,7 @@ function cancel(){
 }
 function stop(){
  if(s.phase!=='speaking')return;
- press=null;s.phase='checking';render('mic');
+ clearTimeout(task);press=null;s.phase='checking';render('mic');
  if(s.local){s.heard=turnReply();s.phase='idle';s.verdict='local';return render('local')}
  if(!role())return later(380,match);
  later(330,()=>{s.heard=s.choice;render();later(560,grade)});
