@@ -17,13 +17,21 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check the exact preview manifest
+      - name: Verify the preview manifest and exercise the demo and design notes in Chrome
         run: |
+          set -euo pipefail
+          chromedriver --port=9515 &
+          driver=$!
+          trap 'kill "$driver"' EXIT
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:9515/status >/dev/null
+
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           import { execFileSync } from 'node:child_process';
           import { createHash } from 'node:crypto';
+          import { once } from 'node:events';
           import { lstatSync, readFileSync } from 'node:fs';
+          import { createServer } from 'node:http';
 
           const files = {
             'app.js': 'b4f72cf3e256e8294d26c372aa9fcccde5e5ac78d24a4ee783705c95799208a0',
@@ -41,28 +49,13 @@ jobs:
             assert(lstatSync(name).isFile(), name);
             assert.equal(createHash('sha256').update(readFileSync(name)).digest('hex'), hash, name);
           }
-          JS
-
-      - name: Walk through the silent demo and design notes in Chrome
-        run: |
-          set -euo pipefail
-          chromedriver --port=9515 &
-          driver=$!
-          trap 'kill "$driver"' EXIT
-          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:9515/status >/dev/null
-
-          node --input-type=module <<'JS'
-          import assert from 'node:assert/strict';
-          import { readFileSync } from 'node:fs';
-          import { createServer } from 'node:http';
-          import { once } from 'node:events';
 
           // Serve only the preview, with the same project prefix as GitHub Pages.
           const prefix = '/mandarin-moo-design/';
           const types = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' };
           const server = createServer((req, res) => {
             const name = req.url.slice(prefix.length) || 'index.html';
-            if (!req.url.startsWith(prefix) || !/^(index\.html|notes\.html|app\.js|art\.js|style\.css|notes\.css|icon\.svg)$/.test(name)) {
+            if (!req.url.startsWith(prefix) || !Object.hasOwn(files, name)) {
               return res.writeHead(404).end();
             }
             res.setHeader('Content-Type', types[name.split('.').pop()]);
